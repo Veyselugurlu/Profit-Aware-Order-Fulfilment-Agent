@@ -1,0 +1,13 @@
+{
+  "experiment": "neurallab",
+  "git_commit": "c460334da42d02079a1d532216576104de228b87",
+  "git_dirty": false,
+  "unity_version": "6000.3.25f1",
+  "seeds": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  "perceptron_epochs": 200,
+  "ann_epochs": 1000,
+  "ann_layout": "2 input, 1 hidden layer x 2 neurons, 1 output",
+  "ann_implementations": ["ders_tanh", "proje_tanh", "proje_sigmoid"],
+  "alphas": [0.8, 0.1],
+  "wall_seconds": 1.3
+}
