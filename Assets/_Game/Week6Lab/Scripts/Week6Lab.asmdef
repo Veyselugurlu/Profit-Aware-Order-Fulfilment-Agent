@@ -1,0 +1,14 @@
+{
+    "name": "Week6Lab",
+    "rootNamespace": "",
+    "references": ["Week5Lab"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
