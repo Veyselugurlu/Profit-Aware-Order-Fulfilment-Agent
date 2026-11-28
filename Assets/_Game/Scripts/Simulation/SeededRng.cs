@@ -14,7 +14,8 @@ namespace Fulfilment.Simulation
         Policy = 3,
         Layout = 4,
         Regime = 5,
-        Evolution = 6
+        Evolution = 6,
+        Neural = 7
     }
 
     /// <summary>
