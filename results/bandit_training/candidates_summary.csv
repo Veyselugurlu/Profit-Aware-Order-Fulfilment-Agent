@@ -1,0 +1,13 @@
+Algoritma,Keşif,Fırsat maliyeti,Doğrulama kâr (TL/sipariş),Utility'ye göre,Seçildi
+LinUCB,"0,10",düşülür,"899,91","−1,75",
+LinUCB,"0,50",düşülür,"899,90","−1,76",
+LinUCB,"1,00",düşülür,"899,93","−1,73",
+LinUCB,"0,10",düşülmez,"900,67","−0,98",
+LinUCB,"0,50",düşülmez,"900,75","−0,90",evet
+LinUCB,"1,00",düşülmez,"900,62","−1,03",
+Thompson Sampling,"0,05",düşülür,"899,90","−1,76",
+Thompson Sampling,"0,10",düşülür,"899,88","−1,78",
+Thompson Sampling,"0,25",düşülür,"900,00","−1,66",
+Thompson Sampling,"0,05",düşülmez,"900,69","−0,97",
+Thompson Sampling,"0,10",düşülmez,"900,74","−0,92",
+Thompson Sampling,"0,25",düşülmez,"900,89","−0,76",evet
