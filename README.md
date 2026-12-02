@@ -24,6 +24,7 @@ Aynı ürün birden fazla depoda bulunabiliyor. Her sipariş geldiğinde ajan, s
 | S3 | 31 Eki–2 Kas | Harita, A* yol ağı, canlı görselleştirme | tamamlandı |
 | S4 | 3–5 Kas | Utility AI ve arayüz panelleri | tamamlandı |
 | S5 | 6–8 Kas | Deney altyapısı, ön sonuçlar, Paper Draft I | tamamlandı |
+| S6 | 2 Ara | Zorunlu AI 2: LinUCB ve Thompson Sampling contextual bandit, eğitim ve karar paneli | tamamlandı |
 
 Her sprint ayrı bir `feature/sNN-...` dalında geliştirilir ve Pull Request ile `main` dalına birleştirilir.
 
@@ -173,7 +174,26 @@ bash tools/run_week3lab.sh results/week3lab
 python tools/analyze_week3lab.py results/week3lab
 ```
 
-Föye göre genetik algoritma tek başına zorunlu Game AI çekirdeği sayılmaz; burada karşılaştırma yöntemi olarak raporlanır. Zorunlu öğrenen ajan (Contextual Bandit veya pekiştirmeli öğrenme) sonraki aşamadadır.
+Föye göre genetik algoritma tek başına zorunlu Game AI çekirdeği sayılmaz; burada karşılaştırma yöntemi olarak raporlanır. Zorunlu uyarlayan ajan aşağıdaki contextual bandit bölümündedir.
+
+## Uyarlayan ajan: contextual bandit (Zorunlu AI 2)
+
+Föyün Proje 2 için istediği ikinci zorunlu bileşen: Utility AI'ın ağırlıklarını zaman içinde uyarlayan bir Contextual Bandit. İki sürüm var, ikisi de `Assets/_Game/Scripts/AI/Bandit/` altında:
+
+- `LinUCB` (Li vd., 2010): her ağırlık profili (dengeli, maliyet öncelikli, hız öncelikli, stok koruyucu; Evolved'ın da kullandığı profiller) bir koldur. Her kol, siparişin bağlamından beklenen ödülü bir ridge regresyonla tahmin eder; seçim tahmin + α·belirsizlik ile yapılır. Belirsizlik, o bağlama benzer durumlar gözlendikçe küçülür.
+- `Thompson` (doğrusal Thompson Sampling, Agrawal ve Goyal, 2013): aynı model; kol, tahminin belirsizliğine göre rastgele çekilen katsayılarla seçilir. Ablation için ikinci varyant.
+
+Bağlam (föyün istediği state): ekspres mi, en yakın depodaki stok örtüsü ve siparişi tek başına karşılayıp karşılayamadığı, en yakın depo ve ağ genelindeki kuyruk, son bir saatteki sipariş hızı, en ucuz kargo ve adaylar arası kargo farkı, en geniş süre payı, split gerekip gerekmediği, adet (11 değer + sabit). Kararı seçilen profille Utility AI verir; karar panelinde her profilin skoru, tahmini, bağlam ve öğrenme durumu görünür. Siparişin son paketi teslim edilince ödül gelir (1 − kayıp / 600 TL; kayıp = tam marj − gerçekleşen kâr, istenirse fırsat maliyeti de) ve kol modeli Sherman–Morrison formülüyle güncellenir. Seçilen profille aynı planı seçecek profiller aynı sonucu alacağı için onların modeli de aynı ödülle güncellenir; siparişlerin yaklaşık %22'sinde profiller farklı plan seçer.
+
+Eğitim (`train_linucb`, `train_thompson`): her aday (keşif gücü ve ödüldeki fırsat maliyeti) 360 eğitim episode'unu (seed 1–40 × 3 yük × 3 rejim) oynar; adaylar doğrulama seed'lerinde (501–510, 90 episode, öğrenmeye devam ederek) karşılaştırılır, en iyisi `policies/linucb.json` / `policies/thompson.json`'a yazılır. Test seed'leri kullanılmaz. Doğrulamada LinUCB 900,75, Thompson 900,89, sabit Utility 901,66 TL/sipariş verdi. Test seed'lerindeki karşılaştırma, ablation ve stres testleri bir sonraki sprintte.
+
+![Bandit training](results/bandit_training/figures/bandit_training.png)
+
+```bash
+Unity -batchmode -nographics -projectPath . -executeMethod Fulfilment.Editor.ExperimentCli.TrainBandit -experiment train_linucb -logFile linucb.log
+Unity -batchmode -nographics -projectPath . -executeMethod Fulfilment.Editor.ExperimentCli.TrainBandit -experiment train_thompson -logFile thompson.log
+python tools/analyze_bandit_training.py results/train_linucb results/train_thompson --out results/bandit_training
+```
 
 ## Deneyleri tekrar üretme
 

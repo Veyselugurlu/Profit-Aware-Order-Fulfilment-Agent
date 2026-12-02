@@ -1,0 +1,97 @@
+{
+  "name": "train_linucb",
+  "description": "Mandatory AI 2 (brief, Project 2): LinUCB contextual bandit choosing a Utility weight profile per order. Every candidate (exploration alpha, weight of the opportunity cost in the reward) plays the 360 training episodes once and learns from each delivered order; the best on the validation seeds (online learning on) is written to policies/linucb.json. Test seeds are not used.",
+  "policyFile": "linucb.json",
+  "algorithm": "linucb",
+  "candidates": [
+    {
+      "exploration": 0.1,
+      "opportunityWeight": 1
+    },
+    {
+      "exploration": 0.5,
+      "opportunityWeight": 1
+    },
+    {
+      "exploration": 1.0,
+      "opportunityWeight": 1
+    },
+    {
+      "exploration": 0.1,
+      "opportunityWeight": 0
+    },
+    {
+      "exploration": 0.5,
+      "opportunityWeight": 0
+    },
+    {
+      "exploration": 1.0,
+      "opportunityWeight": 0
+    }
+  ],
+  "scenarios": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "regimes": [
+    "stable",
+    "seasonal",
+    "volatile"
+  ],
+  "trainSeeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40
+  ],
+  "passes": 1,
+  "lambda": 1.0,
+  "costScale": 600,
+  "validationScenarios": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "validationRegimes": [
+    "stable",
+    "seasonal",
+    "volatile"
+  ]
+}

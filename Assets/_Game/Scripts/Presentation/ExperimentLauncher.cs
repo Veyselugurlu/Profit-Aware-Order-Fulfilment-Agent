@@ -88,6 +88,34 @@ namespace Fulfilment.Presentation
             return runs;
         }
 
+        /// <summary>
+        /// Trains a contextual bandit (LinUCB or Thompson Sampling) and writes the candidate that wins on the validation
+        /// seeds to policies/&lt;policyFile&gt;, where the LinUCB / Thompson policy reads it.
+        /// </summary>
+        public static BanditTraining.TrainingResult RunBanditTraining(string experimentName, string outputDirectory,
+            ExperimentProvenance provenance, Action<string> log)
+        {
+            ConfigSet configs = ConfigLoader.LoadDefault();
+            List<string> configErrors = configs.Validate();
+            if (configErrors.Count > 0)
+                throw new InvalidOperationException("Config errors:\n" + string.Join("\n", configErrors));
+
+            var experiment = ConfigLoader.Read<BanditTrainingConfig>(ExperimentPath(experimentName));
+            provenance.ConfigHash = ConfigHash(ConfigLoader.DefaultRoot);
+            provenance.UnityVersion = Application.unityVersion;
+            _ = configs.BuildWorld().Routes; // build the shared world and routes before the parallel runs
+
+            log?.Invoke($"bandit training {experiment.name} ({experiment.algorithm}): {experiment.candidates.Length} candidates, " +
+                        $"{experiment.passes * experiment.trainSeeds.Length * experiment.scenarios.Length * experiment.regimes.Length} episodes each → {outputDirectory}");
+            BanditTraining.TrainingResult result = BanditTraining.Run(experiment,
+                (scenario, regime, seed) => configs.Setup(scenario, regime, seed), configs.Policies, outputDirectory, provenance, log);
+
+            File.WriteAllText(Path.Combine(ConfigLoader.DefaultRoot, "policies", experiment.policyFile), JsonUtility.ToJson(result.Selected.Trained, true));
+            log?.Invoke($"selected {result.Selected.Candidate}: validation {result.Selected.ValidationProfitPerOrder:0.00} TL/order " +
+                        $"(Utility {result.UtilityValidationProfitPerOrder:0.00}) → policies/{experiment.policyFile}");
+            return result;
+        }
+
         /// <summary>SHA-256 over every config file (path and content), so results can be matched to the exact settings.</summary>
         public static string ConfigHash(string root)
         {

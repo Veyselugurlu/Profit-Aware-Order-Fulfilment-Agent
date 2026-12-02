@@ -1,0 +1,7 @@
+candidate,algorithm,exploration,opportunity_weight,validation_profit_per_order,validation_mean_reward,seconds,selected
+0,linucb,0.1,1,899.9084,0.6002,342.6,0
+1,linucb,0.5,1,899.8957,0.6002,345.3,0
+2,linucb,1,1,899.9255,0.6002,345.5,0
+3,linucb,0.1,0,900.6721,0.8157,342.1,0
+4,linucb,0.5,0,900.7533,0.8158,341.7,1
+5,linucb,1,0,900.6247,0.8157,341.9,0

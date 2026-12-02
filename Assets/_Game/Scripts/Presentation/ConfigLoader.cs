@@ -116,6 +116,12 @@ namespace Fulfilment.Presentation
                 Profiles = Read<WeightProfilesConfig>(Path.Combine(root, "policies", "weight_profiles.json")),
                 Evolved = File.Exists(Path.Combine(root, "policies", "evolved_dna.json"))
                     ? Read<EvolvedDnaConfig>(Path.Combine(root, "policies", "evolved_dna.json"))
+                    : null,
+                LinUcb = File.Exists(Path.Combine(root, "policies", "linucb.json"))
+                    ? Read<ContextualBanditConfig>(Path.Combine(root, "policies", "linucb.json"))
+                    : null,
+                Thompson = File.Exists(Path.Combine(root, "policies", "thompson.json"))
+                    ? Read<ContextualBanditConfig>(Path.Combine(root, "policies", "thompson.json"))
                     : null
             };
 
