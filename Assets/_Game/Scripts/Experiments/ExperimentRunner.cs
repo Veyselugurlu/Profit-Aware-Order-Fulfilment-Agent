@@ -29,6 +29,12 @@ namespace Fulfilment.Experiments
         /// <summary>Split penalty override in currency; negative keeps cost.json.</summary>
         public double splitPenalty = -1.0;
 
+        /// <summary>Share of express orders; negative keeps the scenario's value.</summary>
+        public double expressShare = -1.0;
+
+        /// <summary>Per-region factor on demand weights (world region order); empty keeps the world's mix.</summary>
+        public double[] regionDemandMultipliers = new double[0];
+
         /// <summary>Also write one CSV per episode with every order decision (large).</summary>
         public bool writeOrderLogs;
 
@@ -43,6 +49,8 @@ namespace Fulfilment.Experiments
             if (scenarios == null || scenarios.Length == 0) errors.Add("no scenarios");
             if (regimes == null || regimes.Length == 0) errors.Add("no regimes");
             if (stockMultiplier <= 0) errors.Add("stockMultiplier must be positive");
+            if (expressShare > 1) errors.Add("expressShare must be at most 1 (negative keeps the scenario's value)");
+            if (regionDemandMultipliers != null && regionDemandMultipliers.Any(m => m < 0)) errors.Add("regionDemandMultipliers must not be negative");
             return errors;
         }
     }
@@ -78,17 +86,26 @@ namespace Fulfilment.Experiments
             IReadOnlyList<int> seeds = SeedSets.ByName(config.seedSet);
             int total = config.EpisodeCount, done = 0;
 
-            foreach (string regime in config.regimes)
-                foreach (string scenario in config.scenarios)
-                    foreach (int seed in seeds)
-                        foreach (string policyName in config.policies)
-                        {
-                            EpisodeResult result = EpisodeRunner.Run(setups(scenario, regime, seed), policies(policyName));
-                            results.Add(result);
-                            if (config.writeOrderLogs)
-                                CsvExport.WriteOrders(Path.Combine(outputDirectory, "orders", $"{policyName}_{scenario}_{regime}_{seed}.csv"), result);
-                            progress?.Invoke(++done, total, result);
-                        }
+            // Every episode is independent (its own setup, its own fresh policy), so they run in parallel; results keep
+            // the fixed order regime → scenario → seed → policy and are identical to a sequential run.
+            var episodes = (from regime in config.regimes
+                            from scenario in config.scenarios
+                            from seed in seeds
+                            from policyName in config.policies
+                            select (regime, scenario, seed, policyName)).ToList();
+            var finished = new EpisodeResult[episodes.Count];
+            System.Threading.Tasks.Parallel.For(0, episodes.Count, i =>
+            {
+                (string regime, string scenario, int seed, string policyName) = episodes[i];
+                finished[i] = EpisodeRunner.Run(setups(scenario, regime, seed), policies(policyName));
+                if (config.writeOrderLogs)
+                    CsvExport.WriteOrders(Path.Combine(outputDirectory, "orders", $"{policyName}_{scenario}_{regime}_{seed}.csv"), finished[i]);
+            });
+            foreach (EpisodeResult result in finished)
+            {
+                results.Add(result);
+                progress?.Invoke(++done, total, result);
+            }
 
             watch.Stop();
             CsvExport.WriteKpis(Path.Combine(outputDirectory, "runs.csv"), results);
@@ -117,6 +134,8 @@ namespace Fulfilment.Experiments
             sb.AppendLine($"  \"regimes\": {Arr(c.regimes)},");
             sb.AppendLine($"  \"stock_multiplier\": {c.stockMultiplier.ToString(inv)},");
             sb.AppendLine($"  \"split_penalty_override\": {c.splitPenalty.ToString(inv)},");
+            sb.AppendLine($"  \"express_share_override\": {c.expressShare.ToString(inv)},");
+            sb.AppendLine($"  \"region_demand_multipliers\": [{string.Join(", ", (c.regionDemandMultipliers ?? new double[0]).Select(m => m.ToString(inv)))}],");
             sb.AppendLine($"  \"episodes\": {episodes.ToString(inv)},");
             sb.AppendLine($"  \"wall_seconds\": {seconds.ToString("0.###", inv)}");
             sb.AppendLine("}");

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Fulfilment.Simulation
 {
@@ -54,7 +55,11 @@ namespace Fulfilment.Simulation
             baseRatePerTick = scenario.ordersPerDay / SimTime.TicksPerDay;
 
             var regionWeights = new double[world.Regions.Count];
-            for (int i = 0; i < regionWeights.Length; i++) regionWeights[i] = world.Regions[i].DemandWeight;
+            double[] mix = scenario.regionDemandMultipliers;
+            bool hasMix = mix != null && mix.Length > 0;
+            if (hasMix && (mix.Length != regionWeights.Length || mix.Any(m => m < 0)))
+                throw new ArgumentException($"regionDemandMultipliers needs {regionWeights.Length} non-negative values, got {mix.Length}");
+            for (int i = 0; i < regionWeights.Length; i++) regionWeights[i] = world.Regions[i].DemandWeight * (hasMix ? mix[i] : 1.0);
             regionSampler = new DiscreteSampler(regionWeights);
 
             bool hasSkuWeights = demand.skuWeights != null && demand.skuWeights.Length > 0;

@@ -63,7 +63,8 @@ namespace Fulfilment.Presentation
         /// Episode with optional overrides from the scenario panel: stock level (order-up-to multiplier) and the
         /// split penalty per extra parcel. Overrides never change the loaded configs.
         /// </summary>
-        public EpisodeSetup Setup(string scenario, string regime, int seed, double stockMultiplier = 1.0, double? splitPenalty = null)
+        public EpisodeSetup Setup(string scenario, string regime, int seed, double stockMultiplier = 1.0, double? splitPenalty = null,
+            double? expressShare = null, double[] regionDemandMultipliers = null)
         {
             CostConfig cost = Cost;
             if (splitPenalty.HasValue)
@@ -71,7 +72,14 @@ namespace Fulfilment.Presentation
                 cost = Cost.Clone();
                 cost.splitPenaltyPerExtraPackage = splitPenalty.Value;
             }
-            return new EpisodeSetup(BuildWorld(), Scenario(scenario), Demand, cost, Regime(regime), seed, stockMultiplier);
+            ScenarioConfig load = Scenario(scenario);
+            if (expressShare.HasValue || (regionDemandMultipliers != null && regionDemandMultipliers.Length > 0))
+            {
+                load = load.Clone();
+                if (expressShare.HasValue) load.expressShare = expressShare.Value;
+                if (regionDemandMultipliers != null && regionDemandMultipliers.Length > 0) load.regionDemandMultipliers = regionDemandMultipliers;
+            }
+            return new EpisodeSetup(BuildWorld(), load, Demand, cost, Regime(regime), seed, stockMultiplier);
         }
 
         public IFulfilmentPolicy CreatePolicy(string name) => PolicyFactory.Create(name, Policies);

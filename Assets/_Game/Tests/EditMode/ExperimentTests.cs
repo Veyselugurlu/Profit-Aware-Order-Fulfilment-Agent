@@ -33,16 +33,58 @@ namespace Fulfilment.Tests
         [Test]
         public void ShippedExperiments_AreValid()
         {
-            foreach (string name in new[] { "vize_prelim", "smoke_train" })
+            var known = PolicyFactory.Names.Concat(PolicyFactory.Variants).ToList();
+            foreach (string name in new[] { "vize_prelim", "smoke_train", "final_main", "stress_stock80", "stress_stock60",
+                         "stress_split80", "stress_split160", "unseen_mix" })
             {
                 var config = ConfigLoader.Read<ExperimentConfig>(ExperimentLauncher.ExperimentPath(name));
                 Assert.IsEmpty(config.Validate(), name);
-                foreach (string p in config.policies) Assert.Contains(p, PolicyFactory.Names.ToList());
+                foreach (string p in config.policies) Assert.Contains(p, known);
                 foreach (string s in config.scenarios) Assert.DoesNotThrow(() => Configs.Scenario(s));
                 foreach (string r in config.regimes) Assert.DoesNotThrow(() => Configs.Regime(r));
             }
             var vize = ConfigLoader.Read<ExperimentConfig>(ExperimentLauncher.ExperimentPath("vize_prelim"));
             Assert.AreEqual("test", vize.seedSet, "reported results use test seeds only");
+            var final = ConfigLoader.Read<ExperimentConfig>(ExperimentLauncher.ExperimentPath("final_main"));
+            Assert.AreEqual("rl_test", final.seedSet, "the learning agent is reported on at least 30 test episodes");
+
+            foreach (string name in new[] { "train_linucb", "train_thompson", "train_linucb_smoke" })
+                Assert.IsEmpty(ConfigLoader.Read<BanditTrainingConfig>(ExperimentLauncher.ExperimentPath(name)).Validate(), name);
+        }
+
+        [Test]
+        public void Runner_InParallelGivesTheSameEpisodesAsOneByOne()
+        {
+            string[] lines = RunSmall(tempDir);
+            int profit = CsvExport.KpiColumns.ToList().IndexOf("profit");
+            int row = 1;
+            foreach (int seed in SeedSets.Validation)
+                foreach (string policy in Small().policies)
+                {
+                    EpisodeResult direct = EpisodeRunner.Run(Configs.Setup("low", "stable", seed), Configs.CreatePolicy(policy));
+                    Assert.AreEqual(direct.Kpis.Profit, double.Parse(lines[row++].Split(',')[profit], System.Globalization.CultureInfo.InvariantCulture),
+                        0.01, $"{policy} seed {seed}");
+                }
+        }
+
+        [Test]
+        public void DemandMix_ChangesRegionsAndExpressShare()
+        {
+            int regions = World.Regions.Count;
+            double expressBefore = Configs.Scenario("medium").expressShare;
+            var onlyFirst = new double[regions];
+            onlyFirst[0] = 1.0;
+            var orders = new Simulation.OrderGenerator(World, Configs.Setup("medium", "stable", 1, 1.0, null, 1.0, onlyFirst).Scenario,
+                Configs.Demand, 1).GenerateEpisode();
+            Assert.That(orders, Is.Not.Empty);
+            Assert.That(orders.Select(o => o.RegionId), Is.All.EqualTo(0), "zero weight removes a region");
+            Assert.That(orders.Select(o => o.Priority), Is.All.EqualTo(Simulation.OrderPriority.Express), "express share 1 makes every order express");
+
+            Assert.AreEqual(expressBefore, Configs.Scenario("medium").expressShare, "the shared scenario is not modified");
+            Assert.Less(expressBefore, 1.0);
+            Assert.IsEmpty(Configs.Scenario("medium").regionDemandMultipliers ?? new double[0]);
+            Assert.Throws<System.ArgumentException>(() =>
+                new Simulation.OrderGenerator(World, Configs.Setup("medium", "stable", 1, 1.0, null, null, new[] { 1.0 }).Scenario, Configs.Demand, 1));
         }
 
         private ExperimentConfig Small() => new ExperimentConfig

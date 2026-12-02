@@ -235,6 +235,28 @@ namespace Fulfilment.Tests
             Assert.That(PolicyFactory.Available(settings), Does.Contain(PolicyFactory.LinUcb).And.Contain(PolicyFactory.Thompson));
             Assert.AreEqual(PolicyFactory.LinUcb, PolicyFactory.Create(PolicyFactory.LinUcb, settings).Name);
             Assert.AreEqual(PolicyFactory.Thompson, PolicyFactory.Create(PolicyFactory.Thompson, settings).Name);
+            foreach (string variant in PolicyFactory.Variants)
+                Assert.That(PolicyFactory.Available(settings), Does.Not.Contain(variant), "ablation variants are not offered in the UI");
+        }
+
+        [Test]
+        public void AblationVariants_AreBuiltFromTheTrainedLinUcb()
+        {
+            ContextualBanditPolicy trained = Bandit();
+            Play(trained);
+            var settings = new PolicySettings
+            {
+                Utility = Configs.Policies.Utility, Profiles = Configs.Policies.Profiles,
+                LinUcb = new ContextualBanditConfig { algorithm = "linucb", exploration = 0.5, state = trained.SaveState() }
+            };
+            var frozen = (ContextualBanditPolicy)PolicyFactory.Create(PolicyFactory.LinUcbFrozen, settings);
+            Assert.IsFalse(frozen.OnlineLearning, "adaptation off");
+            CollectionAssert.AreEqual(trained.SaveState(), frozen.SaveState());
+
+            var scratch = (ContextualBanditPolicy)PolicyFactory.Create(PolicyFactory.LinUcbScratch, settings);
+            Assert.IsTrue(scratch.OnlineLearning);
+            CollectionAssert.AreEqual(Bandit().SaveState(), scratch.SaveState(), "no pre-training");
+            Assert.AreEqual(PolicyFactory.LinUcbScratch, scratch.Name);
         }
     }
 }
