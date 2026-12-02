@@ -24,7 +24,6 @@ Aynı ürün birden fazla depoda bulunabiliyor. Her sipariş geldiğinde ajan, s
 | S3 | 31 Eki–2 Kas | Harita, A* yol ağı, canlı görselleştirme | tamamlandı |
 | S4 | 3–5 Kas | Utility AI ve arayüz panelleri | tamamlandı |
 | S5 | 6–8 Kas | Deney altyapısı, ön sonuçlar, Paper Draft I | tamamlandı |
-| S6 | 28 Kas | Perceptron ve yapay sinir ağı (Hafta 4–6): ders kodu, sınıf deneyleri, projeye uyarlanmış YSA | tamamlandı |
 
 Her sprint ayrı bir `feature/sNN-...` dalında geliştirilir ve Pull Request ile `main` dalına birleştirilir.
 
@@ -176,34 +175,6 @@ python tools/analyze_week3lab.py results/week3lab
 
 Föye göre genetik algoritma tek başına zorunlu Game AI çekirdeği sayılmaz; burada karşılaştırma yöntemi olarak raporlanır. Zorunlu öğrenen ajan (Contextual Bandit veya pekiştirmeli öğrenme) sonraki aşamadadır.
 
-## Perceptron ve yapay sinir ağı (Hafta 4–6)
-
-Dersin script'leri değiştirilmeden durur: `Assets/_Game/Week4Lab/Scripts/Perceptron.cs`, `Assets/_Game/Week5Lab/Scripts/` (`ANN`, `Layer`, `Neuron`) ve `Assets/_Game/Week6Lab/Scripts/` (Pong için `Brain` ve `MoveBall`; dersteki `Brain_sc.cs` dosyası, Unity sınıf adıyla aynı dosya adı istediği için `Brain.cs` adıyla). Öğrenen ajan dersin ağının projeye uyarlanmış kopyasını kullanır: `Assets/_Game/Scripts/AI/Neural/` (aynı adlar, aynı formüller ve işlem sırası; ilk ağırlıklar `SeededRng`'den, ağırlık ve bias kültürden bağımsız kaydedilir). Bir test, kopyanın ders koduyla aynı başlangıç ağırlıklarından 2000 eğitim adımı boyunca birebir aynı çıktıyı verdiğini doğrular.
-
-Sınıf deneyleri ders koduna dokunmadan, ekransız koşar (seed 1–10):
-
-| Perceptron (200 epoch) | Öğrenen seed | Sıfır hataya epoch |
-|---|---|---|
-| VEYA | 10/10 | 3,7 ± 1,5 (1–6) |
-| VE | 10/10 | 6,5 ± 1,4 (4–9) |
-| Sınıflandırma (SimpleGrapher sahnesindeki 14 nesne) | 10/10 | 5,3 ± 2,7 (2–9) |
-| XOR | 0/10 | 200. epoch'ta toplam hata 4 |
-
-| YSA, XOR (2 gizli nöron, 1000 epoch, öğrenme hızı 0,8) | Dört örneği doğru | Dağılan (SSE > 4) |
-|---|---|---|
-| Ders kodu (tanh) | 0/10 | 4/10 |
-| Proje kopyası (tanh, dersle aynı) | 2/10 | 2/10 |
-| Proje kopyası (Hafta 5 sigmoid'i) | 5/10 | 0/10 |
-
-Ders kodu her nöronda tanh kullanırken geri yayılımdaki hata gradyanı o·(1 − o), yani sigmoid'in türevidir; tanh'ın negatif çıktılarında gradyanın işareti ters döner ve ağ bazı seed'lerde en kötü hataya kilitlenir. Aynı formülle Hafta 5'teki sigmoid tutarlıdır ve hiç dağılmaz. Öğrenen ajan bu nedenle sigmoid ile kurulur. XNOR ve öğrenme hızı 0,1 sonuçları `results/neurallab/ann_summary.csv` içindedir.
-
-![Week 4-6 lab](results/neurallab/figures/neurallab.png)
-
-```bash
-Unity -batchmode -nographics -projectPath . -executeMethod Fulfilment.NeuralLab.Editor.NeuralLabCli.Run -logFile neurallab.log
-python tools/analyze_neurallab.py results/neurallab
-```
-
 ## Deneyleri tekrar üretme
 
 Deneyler `Assets/StreamingAssets/configs/experiments/*.json` dosyalarıyla tanımlanır. Seed setleri kodda tek yerde tanımlıdır (`SeedSets`): eğitim 1–40, doğrulama 501–510, test 1001–1010. Raporlanan sonuçlar yalnızca test seed'lerinden gelir; ayarlama ve kalibrasyon eğitim seed'leriyle yapılır.
@@ -228,8 +199,6 @@ Assets/_Game/Scripts/AI/            saf C#: politikalar (baseline, Utility AI, �
 Assets/_Game/Scripts/Experiments/   saf C#: deney koşucu
 Assets/_Game/Scripts/Presentation/  Unity: sahne, arayüz, ayar yükleyici
 Assets/_Game/Tests/EditMode/        birim testleri
-Assets/_Game/Week3Lab..Week6Lab/    dersin script'leri, değiştirilmeden (GA, Perceptron, YSA, Pong)
-Assets/_Game/NeuralLab/             Hafta 4–6 sınıf deneyleri ve ders koduyla karşılaştırma testleri
 Assets/StreamingAssets/configs/     JSON ayarlar
 tools/                              veri hazırlama ve analiz scriptleri (Python)
 docs/                               veri istatistikleri, görseller
