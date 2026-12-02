@@ -119,7 +119,8 @@ namespace Fulfilment.Editor
             if (!string.IsNullOrWhiteSpace(commit))
             {
                 provenance.GitCommit = commit.Trim();
-                provenance.GitDirty = !string.IsNullOrWhiteSpace(Git(projectRoot, "status --porcelain --untracked-files=no"));
+                // Result files are outputs, not inputs: rerunning an experiment over committed results must not mark it dirty.
+                provenance.GitDirty = !string.IsNullOrWhiteSpace(Git(projectRoot, "status --porcelain --untracked-files=no -- . :(exclude)results"));
             }
             return provenance;
         }
