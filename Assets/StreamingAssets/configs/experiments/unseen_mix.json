@@ -1,0 +1,41 @@
+{
+  "name": "unseen_mix",
+  "description": "Generalisation: a demand mix never seen in training. 40% express orders (default 25%) and 1.8x demand in the seven regions east of the river.",
+  "seedSet": "rl_test",
+  "policies": [
+    "LowestCost",
+    "Utility",
+    "Evolved",
+    "LinUCB",
+    "Thompson",
+    "LinUCB-Frozen"
+  ],
+  "scenarios": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "regimes": [
+    "stable",
+    "seasonal",
+    "volatile"
+  ],
+  "stockMultiplier": 1.0,
+  "splitPenalty": -1,
+  "expressShare": 0.4,
+  "regionDemandMultipliers": [
+    1.0,
+    1.0,
+    1.0,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.0,
+    1.8,
+    1.8,
+    1.8,
+    1.0
+  ],
+  "writeOrderLogs": false
+}

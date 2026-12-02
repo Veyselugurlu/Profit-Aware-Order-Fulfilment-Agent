@@ -1,0 +1,28 @@
+{
+  "name": "stress_stock60",
+  "description": "Stress test (RQ2): stock levels at 60% of the scenario's.",
+  "seedSet": "rl_test",
+  "policies": [
+    "LowestCost",
+    "Utility",
+    "Evolved",
+    "LinUCB",
+    "Thompson",
+    "LinUCB-Frozen"
+  ],
+  "scenarios": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "regimes": [
+    "stable",
+    "seasonal",
+    "volatile"
+  ],
+  "stockMultiplier": 0.6,
+  "splitPenalty": -1,
+  "expressShare": -1,
+  "regionDemandMultipliers": [],
+  "writeOrderLogs": false
+}
