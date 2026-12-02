@@ -19,6 +19,9 @@ namespace Fulfilment.AI
         /// <summary>Ridge regulariser: every arm starts from A = λI.</summary>
         public double lambda = 1.0;
 
+        /// <summary>Forgetting factor γ of every arm model (1 = no forgetting); see <see cref="LinearArmModel.Discount"/>.</summary>
+        public double discount = 1.0;
+
         /// <summary>Whether the arm models keep learning from every delivered order while the agent runs (the adaptation).</summary>
         public bool onlineLearning = true;
 
@@ -107,7 +110,8 @@ namespace Fulfilment.AI
             if (config.exploration < 0) throw new ArgumentException("exploration must not be negative");
             if (config.costScale <= 0) throw new ArgumentException("costScale must be positive");
 
-            arms = Enumerable.Range(0, profiles.profiles.Length).Select(_ => new LinearArmModel(Dimension, config.lambda)).ToArray();
+            if (config.discount <= 0 || config.discount > 1) throw new ArgumentException("discount must be in (0, 1]");
+            arms = Enumerable.Range(0, profiles.profiles.Length).Select(_ => new LinearArmModel(Dimension, config.lambda, config.discount)).ToArray();
             if (config.state != null && config.state.Length > 0)
             {
                 int length = LinearArmModel.StateLength(Dimension);
@@ -178,7 +182,8 @@ namespace Fulfilment.AI
                 $"\nBağlam: stok örtüsü {features[1]:0.00} · yakın kuyruk {features[3]:0.00} · talep hızı {features[5]:0.00} · " +
                 $"en ucuz kargo {features[6]:0.00} · süre payı {features[8]:0.00} · split gerekli {(features[9] > 0 ? "evet" : "hayır")}" +
                 $"\nÖğrenme: bu episode {Updates} güncelleme, ortalama ödül {MeanReward:0.000}, profillerin ayrıştığı sipariş " +
-                $"%{(Decisions > 0 ? 100.0 * Contested / Decisions : 0):0} · {profile.label} modeli {arms[arm].Observations} gözlem";
+                $"%{(Decisions > 0 ? 100.0 * Contested / Decisions : 0):0} · {profile.label} modeli {arms[arm].Observations} gözlem" +
+                (config.discount < 1 ? $" · unutma γ = {config.discount:0.####} (hafıza ≈ {1.0 / (1.0 - config.discount):0} gözlem)" : "");
             return LastTrace.Chosen;
         }
 

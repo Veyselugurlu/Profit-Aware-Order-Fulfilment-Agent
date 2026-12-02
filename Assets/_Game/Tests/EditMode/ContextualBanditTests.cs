@@ -68,6 +68,53 @@ namespace Fulfilment.Tests
         }
 
         [Test]
+        public void DiscountedUpdates_MatchTheDirectInverseOfTheDiscountedMatrix()
+        {
+            const int d = 5;
+            const double lambda = 1.5, gamma = 0.97;
+            var rng = new SeededRng(4, RngStream.Policy);
+            var model = new LinearArmModel(d, lambda, gamma);
+            var a = new double[d, d];
+            for (int i = 0; i < d; i++) a[i, i] = lambda;
+            for (int t = 0; t < 300; t++)
+            {
+                double[] x = RandomContext(rng, d);
+                model.Update(x, rng.NextDouble());
+                // A ← γA + (1 − γ)λI + x xᵀ
+                for (int i = 0; i < d; i++)
+                    for (int j = 0; j < d; j++)
+                        a[i, j] = gamma * a[i, j] + (i == j ? (1 - gamma) * lambda : 0) + x[i] * x[j];
+            }
+            double[,] direct = Inverse(a, d), updated = model.InverseCopy();
+            for (int i = 0; i < d; i++)
+                for (int j = 0; j < d; j++)
+                    Assert.AreEqual(direct[i, j], updated[i, j], 1e-8, $"[{i},{j}]");
+        }
+
+        [Test]
+        public void Forgetting_FollowsAChangedEnvironmentFaster()
+        {
+            const int d = 3;
+            double[] before = { 0.8, 0.1, 0.0 }, after = { 0.1, 0.8, 0.0 };
+            var rng = new SeededRng(5, RngStream.Policy);
+            var plain = new LinearArmModel(d);
+            var forgetting = new LinearArmModel(d, 1.0, 0.99);
+            for (int t = 0; t < 3000; t++)
+            {
+                double[] truth = t < 2500 ? before : after;
+                double[] x = RandomContext(rng, d);
+                double r = truth.Zip(x, (w, v) => w * v).Sum() + 0.02 * rng.NextNormal();
+                plain.Update(x, r);
+                forgetting.Update(x, r);
+            }
+            double Error(LinearArmModel m) => m.Theta.Zip(after, (u, v) => Math.Abs(u - v)).Sum();
+            // With a memory of ~100 observations the ridge term still pulls the estimate a little towards zero.
+            Assert.Less(Error(forgetting), 0.2, "the forgetting model has moved to the new coefficients");
+            Assert.Greater(Error(plain), 0.5, "the plain model is still held by the 2500 old observations");
+            Assert.Less(Error(forgetting), Error(plain) / 3);
+        }
+
+        [Test]
         public void ArmModel_LearnsALinearRewardAndGetsMoreCertain()
         {
             const int d = 4;

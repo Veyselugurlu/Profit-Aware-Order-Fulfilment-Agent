@@ -20,11 +20,23 @@ namespace Fulfilment.AI.Bandit
         public int Dimension { get; }
         public int Observations { get; private set; }
 
-        public LinearArmModel(int dimension, double lambda = 1.0)
+        /// <summary>
+        /// Forgetting factor γ (discounted LinUCB, Russac et al. 2019): before every update A ← γA + (1 − γ)λI and b ← γb,
+        /// so old observations fade with weight γᵏ and the model follows a changing environment; the ridge term stays λI.
+        /// γ = 1 is the ordinary model. The memory is about 1 / (1 − γ) observations.
+        /// </summary>
+        public double Discount { get; }
+
+        private readonly double lambda;
+
+        public LinearArmModel(int dimension, double lambda = 1.0, double discount = 1.0)
         {
             if (dimension < 1) throw new ArgumentException("dimension must be positive");
             if (lambda <= 0) throw new ArgumentException("lambda must be positive");
+            if (discount <= 0 || discount > 1) throw new ArgumentException("discount must be in (0, 1]");
             Dimension = dimension;
+            Discount = discount;
+            this.lambda = lambda;
             aInv = new double[dimension, dimension];
             for (int i = 0; i < dimension; i++) aInv[i, i] = 1.0 / lambda;
             b = new double[dimension];
@@ -59,15 +71,38 @@ namespace Fulfilment.AI.Bandit
         public void Update(double[] x, double reward)
         {
             Check(x);
-            MultiplyAInv(x, scratch);                       // u = A⁻¹x (A⁻¹ is symmetric)
-            double denominator = 1.0;
-            for (int i = 0; i < Dimension; i++) denominator += x[i] * scratch[i];
-            for (int i = 0; i < Dimension; i++)
-                for (int j = 0; j < Dimension; j++)
-                    aInv[i, j] -= scratch[i] * scratch[j] / denominator;
+            if (Discount < 1.0)
+            {
+                // A ← γA: the inverse is divided by γ; then the faded part of the ridge term, (1 − γ)λ on every diagonal
+                // entry, is added back as one rank-one update per axis.
+                for (int i = 0; i < Dimension; i++)
+                    for (int j = 0; j < Dimension; j++)
+                        aInv[i, j] /= Discount;
+                for (int i = 0; i < Dimension; i++) b[i] *= Discount;
+                var axis = new double[Dimension];
+                double scale = Math.Sqrt((1.0 - Discount) * lambda);
+                for (int i = 0; i < Dimension; i++)
+                {
+                    axis[i] = scale;
+                    RankOneUpdate(axis);
+                    axis[i] = 0;
+                }
+            }
+            RankOneUpdate(x);
             for (int i = 0; i < Dimension; i++) b[i] += reward * x[i];
             RecomputeTheta();
             Observations++;
+        }
+
+        // Sherman–Morrison for A ← A + v vᵀ.
+        private void RankOneUpdate(double[] v)
+        {
+            MultiplyAInv(v, scratch);                       // u = A⁻¹v (A⁻¹ is symmetric)
+            double denominator = 1.0;
+            for (int i = 0; i < Dimension; i++) denominator += v[i] * scratch[i];
+            for (int i = 0; i < Dimension; i++)
+                for (int j = 0; j < Dimension; j++)
+                    aInv[i, j] -= scratch[i] * scratch[j] / denominator;
         }
 
         /// <summary>

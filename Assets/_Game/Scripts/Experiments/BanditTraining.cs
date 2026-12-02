@@ -50,6 +50,7 @@ namespace Fulfilment.Experiments
             if (algorithm != "linucb" && algorithm != "thompson") errors.Add("algorithm must be linucb or thompson");
             if (candidates == null || candidates.Length == 0) errors.Add("no candidates");
             else if (candidates.Any(c => c.exploration < 0)) errors.Add("exploration must not be negative");
+            else if (candidates.Any(c => c.discount <= 0 || c.discount > 1)) errors.Add("discount must be in (0, 1]");
             if (scenarios == null || scenarios.Length == 0) errors.Add("no scenarios");
             if (regimes == null || regimes.Length == 0) errors.Add("no regimes");
             if (trainSeeds == null || trainSeeds.Length == 0) errors.Add("no training seeds");
@@ -74,8 +75,11 @@ namespace Fulfilment.Experiments
         /// <summary>Weight of the opportunity cost in the reward (1 = profit minus opportunity cost, 0 = profit only).</summary>
         public double opportunityWeight = 1;
 
+        /// <summary>Forgetting factor γ of the arm models (1 = no forgetting).</summary>
+        public double discount = 1.0;
+
         public override string ToString() =>
-            $"exploration={exploration.ToString(CultureInfo.InvariantCulture)} w={opportunityWeight.ToString(CultureInfo.InvariantCulture)}";
+            $"exploration={exploration.ToString(CultureInfo.InvariantCulture)} w={opportunityWeight.ToString(CultureInfo.InvariantCulture)} discount={discount.ToString(CultureInfo.InvariantCulture)}";
     }
 
     /// <summary>
@@ -138,17 +142,17 @@ namespace Fulfilment.Experiments
             selected.Trained.source = $"{config.name}: {config.algorithm} {selected.Candidate}, commit {provenance.GitCommit}";
             selected.Trained.validationProfitPerOrder = Math.Round(selected.ValidationProfitPerOrder, 4);
 
-            var learning = new StringBuilder("candidate,exploration,opportunity_weight,episode,pass,scenario,regime,seed," +
+            var learning = new StringBuilder("candidate,exploration,opportunity_weight,discount,episode,pass,scenario,regime,seed," +
                                              "orders,profit,profit_per_order,mean_reward,contested_share,arm0,arm1,arm2,arm3\n");
             foreach (CandidateResult c in results)
                 foreach (string row in c.LearningRows)
                     learning.Append(row).Append('\n');
             File.WriteAllText(Path.Combine(outputDirectory, "learning.csv"), learning.ToString(), new UTF8Encoding(false));
 
-            var candidates = new StringBuilder("candidate,algorithm,exploration,opportunity_weight,validation_profit_per_order,validation_mean_reward,seconds,selected\n");
+            var candidates = new StringBuilder("candidate,algorithm,exploration,opportunity_weight,discount,validation_profit_per_order,validation_mean_reward,seconds,selected\n");
             foreach (CandidateResult c in results)
                 candidates.Append(string.Join(",", c.Index.ToString(Inv), config.algorithm, c.Candidate.exploration.ToString(Inv),
-                    c.Candidate.opportunityWeight.ToString(Inv), c.ValidationProfitPerOrder.ToString("0.####", Inv),
+                    c.Candidate.opportunityWeight.ToString(Inv), c.Candidate.discount.ToString(Inv), c.ValidationProfitPerOrder.ToString("0.####", Inv),
                     c.ValidationMeanReward.ToString("0.####", Inv), c.Seconds.ToString("0.#", Inv), c == selected ? "1" : "0")).Append('\n');
             File.WriteAllText(Path.Combine(outputDirectory, "candidates.csv"), candidates.ToString(), new UTF8Encoding(false));
             File.WriteAllText(Path.Combine(outputDirectory, "meta.json"),
@@ -165,7 +169,7 @@ namespace Fulfilment.Experiments
             BanditCandidate c = config.candidates[index];
             var untrained = new ContextualBanditConfig
             {
-                algorithm = config.algorithm, exploration = c.exploration, lambda = config.lambda, onlineLearning = true,
+                algorithm = config.algorithm, exploration = c.exploration, lambda = config.lambda, discount = c.discount, onlineLearning = true,
                 costScale = config.costScale, opportunityWeight = c.opportunityWeight
             };
             var policy = new ContextualBanditPolicy(untrained, settings.Utility, settings.Profiles);
@@ -177,7 +181,7 @@ namespace Fulfilment.Experiments
                 var engine = new SimulationEngine(setups(s, r, seed), policy);
                 engine.RunToEnd();
                 KpiTracker k = engine.Kpis;
-                result.LearningRows.Add(string.Join(",", index.ToString(Inv), c.exploration.ToString(Inv), c.opportunityWeight.ToString(Inv),
+                result.LearningRows.Add(string.Join(",", index.ToString(Inv), c.exploration.ToString(Inv), c.opportunityWeight.ToString(Inv), c.discount.ToString(Inv),
                     (e + 1).ToString(Inv), pass.ToString(Inv), s, r, seed.ToString(Inv), k.Orders.ToString(Inv), k.Profit.ToString("0.##", Inv),
                     (k.Orders > 0 ? k.Profit / k.Orders : 0).ToString("0.####", Inv), policy.MeanReward.ToString("0.####", Inv),
                     (policy.Decisions > 0 ? (double)policy.Contested / policy.Decisions : 0).ToString("0.####", Inv),

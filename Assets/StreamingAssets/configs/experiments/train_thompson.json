@@ -1,32 +1,48 @@
 {
   "name": "train_thompson",
-  "description": "Second variant: linear Thompson Sampling contextual bandit, trained and selected exactly like LinUCB; written to policies/thompson.json. Test seeds are not used.",
+  "description": "Second variant: linear Thompson Sampling contextual bandit, trained and selected exactly like LinUCB (sampling scale v and forgetting factor gamma); written to policies/thompson.json. Test seeds are not used.",
   "policyFile": "thompson.json",
   "algorithm": "thompson",
   "candidates": [
     {
-      "exploration": 0.05,
-      "opportunityWeight": 1
-    },
-    {
       "exploration": 0.1,
-      "opportunityWeight": 1
+      "opportunityWeight": 0,
+      "discount": 1.0
     },
     {
       "exploration": 0.25,
-      "opportunityWeight": 1
-    },
-    {
-      "exploration": 0.05,
-      "opportunityWeight": 0
+      "opportunityWeight": 0,
+      "discount": 1.0
     },
     {
       "exploration": 0.1,
-      "opportunityWeight": 0
+      "opportunityWeight": 0,
+      "discount": 0.9999
     },
     {
       "exploration": 0.25,
-      "opportunityWeight": 0
+      "opportunityWeight": 0,
+      "discount": 0.9999
+    },
+    {
+      "exploration": 0.1,
+      "opportunityWeight": 0,
+      "discount": 0.999
+    },
+    {
+      "exploration": 0.25,
+      "opportunityWeight": 0,
+      "discount": 0.999
+    },
+    {
+      "exploration": 0.1,
+      "opportunityWeight": 0,
+      "discount": 0.99
+    },
+    {
+      "exploration": 0.25,
+      "opportunityWeight": 0,
+      "discount": 0.99
     }
   ],
   "scenarios": [
