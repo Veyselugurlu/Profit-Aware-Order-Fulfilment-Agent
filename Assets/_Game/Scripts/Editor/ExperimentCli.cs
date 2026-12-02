@@ -53,6 +53,39 @@ namespace Fulfilment.Editor
             Debug.Log($"{Marker} evolution done: {runs.Count} runs, commit {provenance.GitCommit}{(provenance.GitDirty ? " (uncommitted changes)" : "")} → {outDir}");
         }
 
+        [MenuItem("Fulfilment/Run Experiment/train_linucb (bandit, training + validation seeds)")]
+        public static void TrainLinUcbMenu() => TrainBandit("train_linucb", null);
+
+        [MenuItem("Fulfilment/Run Experiment/train_thompson (bandit, training + validation seeds)")]
+        public static void TrainThompsonMenu() => TrainBandit("train_thompson", null);
+
+        /// <summary>Batch: -executeMethod Fulfilment.Editor.ExperimentCli.TrainBandit -experiment train_linucb [-out dir]</summary>
+        public static void TrainBandit()
+        {
+            int exitCode = 0;
+            try
+            {
+                string[] args = Environment.GetCommandLineArgs();
+                TrainBandit(Arg(args, "-experiment") ?? "train_linucb", Arg(args, "-out"));
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"{Marker} FAILED {e}");
+                exitCode = 1;
+            }
+            EditorApplication.Exit(exitCode);
+        }
+
+        private static void TrainBandit(string name, string outDir)
+        {
+            string projectRoot = Path.GetDirectoryName(Application.dataPath) ?? ".";
+            outDir ??= Path.Combine(projectRoot, "results", name);
+            ExperimentProvenance provenance = GitProvenance(projectRoot);
+            var result = ExperimentLauncher.RunBanditTraining(name, outDir, provenance, line => Debug.Log($"{Marker} {line}"));
+            AssetDatabase.Refresh();
+            Debug.Log($"{Marker} bandit training done: {result.Candidates.Count} candidates, commit {provenance.GitCommit}{(provenance.GitDirty ? " (uncommitted changes)" : "")} → {outDir}");
+        }
+
         public static void Run()
         {
             int exitCode = 0;
