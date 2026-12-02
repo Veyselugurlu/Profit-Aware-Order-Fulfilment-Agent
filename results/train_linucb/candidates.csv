@@ -1,7 +1,9 @@
-candidate,algorithm,exploration,opportunity_weight,validation_profit_per_order,validation_mean_reward,seconds,selected
-0,linucb,0.1,1,899.9084,0.6002,342.6,0
-1,linucb,0.5,1,899.8957,0.6002,345.3,0
-2,linucb,1,1,899.9255,0.6002,345.5,0
-3,linucb,0.1,0,900.6721,0.8157,342.1,0
-4,linucb,0.5,0,900.7533,0.8158,341.7,1
-5,linucb,1,0,900.6247,0.8157,341.9,0
+candidate,algorithm,exploration,opportunity_weight,discount,validation_profit_per_order,validation_mean_reward,seconds,selected
+0,linucb,0.1,0,1,900.6721,0.8157,418.6,0
+1,linucb,0.5,0,1,900.7533,0.8158,484.2,0
+2,linucb,0.1,0,0.9999,901.1485,0.8162,489.2,0
+3,linucb,0.5,0,0.9999,901.0662,0.8161,489.1,0
+4,linucb,0.1,0,0.999,901.3382,0.8163,489.4,1
+5,linucb,0.5,0,0.999,901.1732,0.8161,511.6,0
+6,linucb,0.1,0,0.99,900.982,0.8157,511.5,0
+7,linucb,0.5,0,0.99,901.1467,0.8156,512.2,0
