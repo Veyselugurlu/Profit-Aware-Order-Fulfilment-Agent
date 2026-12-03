@@ -250,6 +250,8 @@
 /* ---------------------------------------------------------------- right sidebar: decision explanation (Sprint 4) */
 
 .info-panel { overflow: hidden; }
+.info-scroll { flex-grow: 1; flex-shrink: 1; }
+.info-scroll .candidate, .info-scroll .rule, .info-scroll .legend, .info-scroll .info-sub, .info-scroll .policy-line, .info-scroll .info-title { flex-shrink: 0; }
 .info-sub { font-size: 12px; color: rgb(176, 190, 197); white-space: normal; margin-bottom: 6px; }
 .policy-line { font-size: 13px; -unity-font-style: bold; }
 .rule { font-size: 11px; color: rgb(144, 164, 174); white-space: normal; margin-bottom: 6px; }
