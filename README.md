@@ -7,13 +7,13 @@ Aynı ürün birden fazla depoda bulunabiliyor. Her sipariş geldiğinde ajan, s
 
 - **Baseline:** en yakın depo, en düşük kargo maliyeti
 - **Zorunlu AI 1:** açıklanabilir Utility AI: her aday plan 5 kritere göre (maliyet, süre, stok sağlığı, split, doluluk) puanlanır, ağırlıklı toplamı en yüksek plan seçilir; her kararın puan dökümü arayüzde
-- **Zorunlu AI 2:** zamanla karar ağırlıklarını uyarlayan öğrenen ajan (Contextual Bandit veya RL; vize sonrası)
+- **Zorunlu AI 2:** Utility AI'ın ağırlıklarını zaman içinde uyarlayan contextual bandit: LinUCB (unutma faktörlü) ve ikinci varyant olarak Thompson Sampling; her siparişte bir ağırlık profili seçer, teslimden sonra gerçek sonuçtan öğrenir
 
 ![Demo](docs/images/demo.gif)
 
-![Simülasyon ekranı](docs/images/s04_utility_high.png)
+![Simülasyon ekranı](docs/images/s08_linucb_high.png)
 
-*High yük, Utility AI, 8x hız. Solda senaryo paneli ve depoların stok kartları; ortada harita (halkalar stok durumu, çubuklar paketleme kuyruğu, turkuaz/sarı kareler standart/ekspres paketler); sağda son kararın açıklaması: her aday plan için kriter katkıları ve toplam puan. Bu örnekte Utility AI, daha ucuz olan Doğu deposu yerine Güney deposunu seçmiştir, çünkü Doğu deposundan gönderim ürünü güvenlik stoğunun altına indiriyordu.*
+*High yük, dalgalı talep, LinUCB, 8x hız. Solda senaryo paneli ve depoların stok kartları; ortada harita (halkalar stok durumu, çubuklar paketleme kuyruğu, turkuaz/sarı kareler standart/ekspres paketler); sağda son kararın açıklaması: LinUCB'nin her ağırlık profili için skoru ve tahmini, gördüğü bağlam ve öğrenme durumu, altında seçilen profille Utility AI'ın her aday plan için kriter katkıları ve toplam puanı.*
 
 ## Durum
 
@@ -27,7 +27,7 @@ Aynı ürün birden fazla depoda bulunabiliyor. Her sipariş geldiğinde ajan, s
 | S6 | 2 Ara | Zorunlu AI 2: LinUCB ve Thompson Sampling contextual bandit, eğitim ve karar paneli | tamamlandı |
 | S7 | 3 Ara | Final deneyleri: 30 test seed'inde karşılaştırma ve ablation, stres testleri, görülmemiş talep karışımı; unutma faktörü | tamamlandı |
 
-Her sprint ayrı bir `feature/sNN-...` dalında geliştirilir ve Pull Request ile `main` dalına birleştirilir.
+Her sprint ayrı bir `feature/sNN-...` dalında geliştirilir ve bitince `main` dalına `--no-ff` ile birleştirilir. Final yönü föye göre belirlendi; ders konularına göre yapılan ilk vize sonrası çalışma (Perceptron/YSA) geri alındı (commit `b45a6d7`).
 
 ## Gereksinimler
 
@@ -74,11 +74,11 @@ Ek parametreler: `-select FC-D` (açılışta seç), `-skipToEndAt 10` (sona atl
 
 ### Performans
 
-1600×900 ve 1280×720'de, High senaryo 8x hızda ortalama 60 FPS (dikey senkron sınırı), en kötü kare 17–38 ms (NVIDIA RTX 3050 Ti Laptop).
+1280×720 ve 1920×1080'de, High senaryo, dalgalı talep, LinUCB, 8x hızda ortalama 143 FPS; ölçülen en uzun kare 28–83 ms (NVIDIA RTX 3050 Ti Laptop; `-fpsLog`, 55 saniye). Episode sonu özetindeki diğer politikalar arka planda hesaplandığı için bitişte ekran donmaz.
 
 ## Testler
 
-EditMode testleri simülasyonun deterministik olduğunu (aynı seed → aynı sipariş akışı) ve ayarların föydeki minimumları karşıladığını kontrol eder.
+122 EditMode testi: simülasyonun deterministik olması (aynı seed → aynı sipariş akışı), ayarların föydeki minimumları karşılaması, maliyet ve aday planlar, A*, Utility AI, genetik algoritma, bandit kol modeli (Sherman–Morrison güncellemesinin doğrudan ters matrisle aynı olması, unutma faktörü), gecikmeli ödül, deney koşucusunun paralel ve sıralı çalışmada aynı sonucu vermesi.
 
 ```bash
 Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testResults results/tests.xml
@@ -98,6 +98,10 @@ Bütün parametreler `Assets/StreamingAssets/configs/` altında JSON dosyalarıd
 | `cost.json` | kargo, split cezası, gecikme, kayıp satış ve fırsat maliyeti katsayıları; hız ve işlem süresi |
 | `regimes/stable.json`, `seasonal.json`, `volatile.json` | talep rejimleri: sabit, mevsimsel dalga, rastgele talep şokları |
 | `policies/utility_default.json` | Utility AI kriterleri, tepki eğrileri ve ağırlıkları |
+| `policies/weight_profiles.json` | uyarlayan politikaların seçtiği dört ağırlık profili |
+| `policies/evolved_dna.json` | genetik algoritmanın doğrulama seed'lerinde seçtiği karar tablosu |
+| `policies/linucb.json`, `policies/thompson.json` | eğitilmiş bandit kol modelleri ve ayarları (keşif, unutma faktörü) |
+| `experiments/*.json` | deney tanımları: politikalar, yükler, rejimler, seed seti, stres ayarları |
 
 ## Veri seti
 
@@ -239,7 +243,12 @@ python tools/analyze_final.py results --out results/final
 
 ## Deneyleri tekrar üretme
 
-Deneyler `Assets/StreamingAssets/configs/experiments/*.json` dosyalarıyla tanımlanır. Seed setleri kodda tek yerde tanımlıdır (`SeedSets`): eğitim 1–40, doğrulama 501–510, test 1001–1010. Raporlanan sonuçlar yalnızca test seed'lerinden gelir; ayarlama ve kalibrasyon eğitim seed'leriyle yapılır.
+Deneyler `Assets/StreamingAssets/configs/experiments/*.json` dosyalarıyla tanımlanır. Seed setleri kodda tek yerde tanımlıdır (`SeedSets`): eğitim 1–40, doğrulama 501–510, test 1001–1010, uyarlayan politikaların final testi 1001–1030. Raporlanan sonuçlar yalnızca test seed'lerinden gelir; ayarlama, eğitim ve kalibrasyon eğitim ve doğrulama seed'leriyle yapılır. Her koşunun `meta.json` dosyasında git commit'i, commit'lenmemiş kod değişikliği olup olmadığı, ayar dosyalarının SHA-256 özeti ve Unity sürümü bulunur.
+
+Final sonuçlarının tamamı sırayla şöyle yeniden üretilir (toplam yaklaşık 1 saat):
+
+1. `train_linucb` ve `train_thompson` (bandit eğitimi, `ExperimentCli.TrainBandit`) → `python tools/analyze_bandit_training.py`
+2. `final_main`, `stress_stock80`, `stress_stock60`, `stress_split80`, `stress_split160`, `unseen_mix` (`ExperimentCli.Run`) → `python tools/analyze_final.py results --out results/final`
 
 ```bash
 # 1) Deneyi koştur (Unity Editor, ekransız) -> results/vize_prelim/runs.csv + meta.json
@@ -257,7 +266,8 @@ python tools/analyze.py results/vize_prelim
 
 ```
 Assets/_Game/Scripts/Simulation/    saf C#: dünya, stok, sipariş üretici, rastgele sayı akışları (UnityEngine yok)
-Assets/_Game/Scripts/AI/            saf C#: politikalar (baseline, Utility AI, öğrenen ajan)
+Assets/_Game/Scripts/AI/            saf C#: politikalar (baseline, Utility AI, Evolved, Bandit/ LinUCB ve Thompson)
+Assets/_Game/Week3Lab/              dersin genetik algoritma script'leri, değiştirilmeden (sınıf deneyi)
 Assets/_Game/Scripts/Experiments/   saf C#: deney koşucu
 Assets/_Game/Scripts/Presentation/  Unity: sahne, arayüz, ayar yükleyici
 Assets/_Game/Tests/EditMode/        birim testleri
@@ -270,7 +280,17 @@ AI, simülasyon ve arayüz katmanları ayrı assembly'lerdir. Simülasyon ve AI 
 
 ## Game AI Connection
 
-S10'da tamamlanacak. Bu bölümde Utility AI'ın oyunlardaki rolü (NPC'lerin ihtiyaçlarına göre eylem seçmesi) ile bu projedeki rolü (siparişin karşılanma planını seçmek) karşılaştırılacak. Öğrenen ajanın oyunlardaki uyarlanabilir yapay zekâ ile bağlantısı da burada anlatılacak.
+Bu projede kullanılan yöntemler oyun yapay zekâsından gelir; burada bir oyun karakterinin kararı yerine bir e-ticaret deposunun gönderim kararını verirler.
+
+| Oyun yapay zekâsındaki rolü | Bu projedeki rolü |
+|---|---|
+| **Utility AI** (zorunlu AI 1). Oyunlarda bir karakter, olası eylemlerin her birini birkaç ölçüte göre puanlar ve en yüksek puanlıyı seçer (ör. açlık, tehlike, mesafe; The Sims'teki ihtiyaç puanları, Dave Mark'ın utility tabanlı karar sistemi). Tepki eğrileri, bir ölçütün ne zaman önem kazandığını belirler. | Her sipariş için aday gönderim planları beş ölçüte göre (maliyet, süre payı, stok sağlığı, split, doluluk) puanlanır ve en yüksek puanlı plan seçilir. Tepki eğrileri örneğin süre payı 30 dakikanın altına inince planı sert cezalandırır. Karar panelinde her ölçütün katkısı, oyunlardaki "karakter neden bunu yaptı" hata ayıklama ekranları gibi gösterilir. |
+| **Contextual bandit** (zorunlu AI 2). Oyunlarda oyuncuya veya duruma göre davranış ya da zorluk seçmek için kullanılır: o anki bağlama bakılır, seçeneklerden biri denenir, sonuçtan öğrenilir; az denenmiş seçeneklere de şans tanınır. | Her siparişte bağlam (stok, talep hızı, kargo maliyeti, gecikme payı, kuyruk, split ihtiyacı) okunur ve Utility AI'ın dört ağırlık profilinden biri seçilir. Böylece oyunlardaki "duruma göre farklı davranan karakter" gibi, ajan yoğun ve sakin dönemlerde farklı öncelikle karar verir. LinUCB belirsizlik payıyla, Thompson Sampling rastgele örneklemeyle keşif yapar; unutma faktörü değişen talebe uyum sağlar. |
+| **A\*** (yardımcı modül). Oyunlarda karakterlerin haritada yol bulması. | Depo ile bölge arasındaki gerçek yol mesafesi; nehir ve üç köprü yüzünden kuş uçuşu yakın bir depo yol olarak uzak olabilir. Kargo maliyeti ve teslim süresi bu yoldan hesaplanır. Föye göre A\* tek başına zorunlu AI sayılmaz. |
+| **Genetik algoritma** (karşılaştırma yöntemi). Derste platformdan düşmemeyi öğrenen karakterlerin davranışının evrimi. | Evolved politikası: sensör → ağırlık profili tablosu eğitim episode'larında evrimleştirilir. Föye göre genetik algoritma tek başına zorunlu AI sayılmaz; uyarlayan ajanın karşılaştırıldığı güçlü bir politika olarak kullanılır. |
+| **Oyun döngüsü**: algıla → karar ver → eylem yap → dünyadan geri bildirim al. | Her simülasyon dakikası bir oyun karesi gibidir: siparişler gelir (algı), politika plan seçer (karar), stok düşer ve paketler yola çıkar (eylem), teslimatla kâr ve gecikme gelir (geri bildirim). Canlı demo ile ekransız deneyler aynı kodu çalıştırır. |
+
+Endüstriyel karşılığı: çok depolu e-ticarette sipariş karşılama kararı, depo ve kargo maliyetini, gecikmeyi ve stoğun gelecekteki siparişler için korunmasını aynı anda dengelemek zorundadır. Oyun yapay zekâsının iki özelliği burada doğrudan işe yarar: kararların hızlı ve açıklanabilir olması (Utility AI'ın puan dökümü) ve davranışın ortama göre uyarlanması (bandit).
 
 ## Lisanslar
 
