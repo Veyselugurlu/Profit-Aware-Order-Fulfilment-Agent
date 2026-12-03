@@ -39,11 +39,14 @@ namespace Fulfilment.Presentation
             provenance.UnityVersion = Application.unityVersion;
 
             double? split = experiment.splitPenalty >= 0 ? experiment.splitPenalty : (double?)null;
+            double? express = experiment.expressShare >= 0 ? experiment.expressShare : (double?)null;
             log?.Invoke($"experiment {experiment.name}: {experiment.EpisodeCount} episodes → {outputDirectory}");
+            _ = configs.BuildWorld().Routes; // build the shared world and routes before the parallel episodes
 
             return ExperimentRunner.Run(
                 experiment,
-                (scenario, regime, seed) => configs.Setup(scenario, regime, seed, experiment.stockMultiplier, split),
+                (scenario, regime, seed) => configs.Setup(scenario, regime, seed, experiment.stockMultiplier, split, express,
+                    experiment.regionDemandMultipliers),
                 configs.CreatePolicy,
                 outputDirectory,
                 provenance,

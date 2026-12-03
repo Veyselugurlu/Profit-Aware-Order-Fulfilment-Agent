@@ -38,6 +38,12 @@ namespace Fulfilment.AI
 
         public static readonly IReadOnlyList<string> Names = new[] { Nearest, LowestCost, Utility, Evolved, LinUcb, Thompson };
 
+        // Ablation variants of LinUCB; experiments can run them, the UI lists only the policies above.
+        public const string LinUcbFrozen = "LinUCB-Frozen";   // trained models, no learning while running (adaptation off)
+        public const string LinUcbScratch = "LinUCB-Scratch"; // no pre-training: learns only inside the episode
+
+        public static readonly IReadOnlyList<string> Variants = new[] { LinUcbFrozen, LinUcbScratch };
+
         /// <summary>
         /// Policies whose settings are present: Evolved needs the genome written by the evolution experiment, the bandits
         /// the state learned by their training experiment.
@@ -69,6 +75,16 @@ namespace Fulfilment.AI
                     if (!Trained(c))
                         throw new ArgumentException($"The {name} policy needs policies/{(name == LinUcb ? "linucb" : "thompson")}.json (run its training experiment first).");
                     return new ContextualBanditPolicy(c.Clone(), settings.Utility, settings.Profiles, name);
+                }
+                case LinUcbFrozen:
+                case LinUcbScratch:
+                {
+                    if (!Trained(settings?.LinUcb))
+                        throw new ArgumentException($"{name} needs policies/linucb.json (run the train_linucb experiment first).");
+                    ContextualBanditConfig c = settings.LinUcb.Clone();
+                    if (name == LinUcbFrozen) c.onlineLearning = false;
+                    else c.state = new double[0];
+                    return new ContextualBanditPolicy(c, settings.Utility, settings.Profiles, name);
                 }
                 default: throw new ArgumentException($"Unknown policy '{name}'. Known: {string.Join(", ", Names)}");
             }

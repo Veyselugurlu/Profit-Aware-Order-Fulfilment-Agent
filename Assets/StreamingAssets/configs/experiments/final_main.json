@@ -1,0 +1,30 @@
+{
+  "name": "final_main",
+  "description": "Final comparison and ablation on 30 test seeds (1001-1030): baselines -> fixed Utility -> GA table -> adaptive contextual bandits (LinUCB, Thompson Sampling), plus LinUCB frozen (adaptation off while running) and LinUCB without pre-training.",
+  "seedSet": "rl_test",
+  "policies": [
+    "Nearest",
+    "LowestCost",
+    "Utility",
+    "Evolved",
+    "LinUCB",
+    "Thompson",
+    "LinUCB-Frozen",
+    "LinUCB-Scratch"
+  ],
+  "scenarios": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "regimes": [
+    "stable",
+    "seasonal",
+    "volatile"
+  ],
+  "stockMultiplier": 1.0,
+  "splitPenalty": -1,
+  "expressShare": -1,
+  "regionDemandMultipliers": [],
+  "writeOrderLogs": false
+}

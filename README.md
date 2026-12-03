@@ -25,6 +25,7 @@ Aynı ürün birden fazla depoda bulunabiliyor. Her sipariş geldiğinde ajan, s
 | S4 | 3–5 Kas | Utility AI ve arayüz panelleri | tamamlandı |
 | S5 | 6–8 Kas | Deney altyapısı, ön sonuçlar, Paper Draft I | tamamlandı |
 | S6 | 2 Ara | Zorunlu AI 2: LinUCB ve Thompson Sampling contextual bandit, eğitim ve karar paneli | tamamlandı |
+| S7 | 3 Ara | Final deneyleri: 30 test seed'inde karşılaştırma ve ablation, stres testleri, görülmemiş talep karışımı; unutma faktörü | tamamlandı |
 
 Her sprint ayrı bir `feature/sNN-...` dalında geliştirilir ve Pull Request ile `main` dalına birleştirilir.
 
@@ -185,7 +186,7 @@ Föyün Proje 2 için istediği ikinci zorunlu bileşen: Utility AI'ın ağırl�
 
 Bağlam (föyün istediği state): ekspres mi, en yakın depodaki stok örtüsü ve siparişi tek başına karşılayıp karşılayamadığı, en yakın depo ve ağ genelindeki kuyruk, son bir saatteki sipariş hızı, en ucuz kargo ve adaylar arası kargo farkı, en geniş süre payı, split gerekip gerekmediği, adet (11 değer + sabit). Kararı seçilen profille Utility AI verir; karar panelinde her profilin skoru, tahmini, bağlam ve öğrenme durumu görünür. Siparişin son paketi teslim edilince ödül gelir (1 − kayıp / 600 TL; kayıp = tam marj − gerçekleşen kâr, istenirse fırsat maliyeti de) ve kol modeli Sherman–Morrison formülüyle güncellenir. Seçilen profille aynı planı seçecek profiller aynı sonucu alacağı için onların modeli de aynı ödülle güncellenir; siparişlerin yaklaşık %22'sinde profiller farklı plan seçer.
 
-Eğitim (`train_linucb`, `train_thompson`): her aday (keşif gücü ve ödüldeki fırsat maliyeti) 360 eğitim episode'unu (seed 1–40 × 3 yük × 3 rejim) oynar; adaylar doğrulama seed'lerinde (501–510, 90 episode, öğrenmeye devam ederek) karşılaştırılır, en iyisi `policies/linucb.json` / `policies/thompson.json`'a yazılır. Test seed'leri kullanılmaz. Doğrulamada LinUCB 900,75, Thompson 900,89, sabit Utility 901,66 TL/sipariş verdi. Test seed'lerindeki karşılaştırma, ablation ve stres testleri bir sonraki sprintte.
+Eğitim (`train_linucb`, `train_thompson`): her aday (keşif gücü ve kol modellerinin unutma faktörü γ; ödülde fırsat maliyeti yok, ilk eğitimde doğrulamada daha iyi çıktığı için) 360 eğitim episode'unu (seed 1–40 × 3 yük × 3 rejim) oynar; adaylar doğrulama seed'lerinde (501–510, 90 episode, öğrenmeye devam ederek) karşılaştırılır, en iyisi `policies/linucb.json` / `policies/thompson.json`'a yazılır. Test seed'leri kullanılmaz. Seçilen: LinUCB α 0,1 ve γ 0,999 (doğrulama 901,34 TL/sipariş), Thompson v 0,25 ve γ 0,9999 (901,07); sabit Utility 901,66. Unutma faktörünün neden eklendiği ve test sonuçları aşağıdaki final deneyleri bölümünde.
 
 ![Bandit training](results/bandit_training/figures/bandit_training.png)
 
@@ -193,6 +194,47 @@ Eğitim (`train_linucb`, `train_thompson`): her aday (keşif gücü ve ödüldek
 Unity -batchmode -nographics -projectPath . -executeMethod Fulfilment.Editor.ExperimentCli.TrainBandit -experiment train_linucb -logFile linucb.log
 Unity -batchmode -nographics -projectPath . -executeMethod Fulfilment.Editor.ExperimentCli.TrainBandit -experiment train_thompson -logFile thompson.log
 python tools/analyze_bandit_training.py results/train_linucb results/train_thompson --out results/bandit_training
+```
+
+## Final deneyleri (30 test seed'i)
+
+Föyün zorunlu deney zinciri (basit kural → sabit Utility → uyarlayan politika), ablation, stres testleri ve görülmemiş talep karışımı. Bütün deneyler test seed'leri 1001–1030 üzerinde, her yük seviyesinde 90 eşleşik episode ile koşar (3 rejim × 30 seed; talep oynaklığı rejimlerle her deneyde vardır). p değerleri her karşılaştırma ailesinde Holm ile düzeltilir.
+
+| Deney | İçerik |
+|---|---|
+| `final_main` | Nearest, LowestCost, Utility, Evolved, LinUCB, Thompson ve iki ablation varyantı: `LinUCB-Frozen` (uyarlama kapalı: test sırasında öğrenmez), `LinUCB-Scratch` (ön eğitim yok) |
+| `stress_stock80`, `stress_stock60` | Stok seviyesi %80 ve %60 |
+| `stress_split80`, `stress_split160` | Split cezası 80 ve 160 TL |
+| `unseen_mix` | Eğitimde görülmemiş talep: %40 ekspres, nehrin doğusundaki 7 bölgede 1,8 kat talep |
+
+### İlk sürüm, bulunan sorun ve düzeltme
+
+İlk LinUCB (unutmasız) test seed'lerinde sabit Utility'den daha kötüydü (High yükte gecikme +0,35 puan, Holm sonrası anlamlı) ve uyarlama açık/kapalı varyantları arasında hiçbir koşulda fark yoktu. Nedeni: ön eğitimde her kol yaklaşık 380 bin sipariş gördüğü için model, bir episode içindeki yaklaşık 1.500 yeni gözlemle neredeyse hiç değişmiyordu. Düzeltme olarak kol modellerine bir unutma faktörü γ eklendi (discounted LinUCB, Russac vd., 2019): her güncellemeden önce A ← γA + (1 − γ)λI, b ← γb; hafıza yaklaşık 1 / (1 − γ) gözlem. γ ∈ {1; 0,9999; 0,999; 0,99} yalnızca doğrulama seed'lerinde seçildi (LinUCB γ = 0,999; Thompson γ = 0,9999). Test sonuçları görüldükten sonra yapılan bu değişiklik makalede açıkça yazılır; ilk sürümün sonuçları git geçmişinde (commit 86f4049) durur.
+
+### Sonuçlar (düzeltilmiş sürüm, High yük, aynı seed ve rejim, n = 90)
+
+| Politika | Kâr (bin TL) | Gecikme (%) | Servis (%) |
+|---|---|---|---|
+| LowestCost | 1.485,8 | 5,30 | 84,3 |
+| Utility | 1.492,9 | 2,98 | 86,4 |
+| Evolved | 1.493,0 | 2,61 | 86,7 |
+| LinUCB | 1.493,4 | 2,32 | 87,1 |
+| Thompson | 1.492,6 | 2,84 | 86,6 |
+
+- LinUCB − Utility: gecikme −0,65 puan, servis +0,63 puan (ikisi de Holm p < 0,001; 90 episode'un 78'inde daha az geç), kâr +542 TL (anlamlı değil).
+- LinUCB − LowestCost: kâr +7.639 TL, gecikme −2,98 puan (ikisi de anlamlı).
+- Stres testlerinde LinUCB, High yükte gecikmeyi altı koşulun beşinde Utility'ye göre anlamlı biçimde azaltır; en büyük fark görülmemiş talepte (−1,44 puan). Zayıf nokta Medium yük: kâr Utility'nin yaklaşık 1.100–1.400 TL altında (varsayılan ve split koşullarında Holm sonrası anlamlı). 162 hücrenin 14'ünde LinUCB, Utility'den anlamlı biçimde kötüdür (`results/final/failure_cases.csv`).
+- Ablation: uyarlama açık ile kapalı (LinUCB-Frozen) arasında fark yok; iyileşmenin kaynağı test sırasındaki uyarlama değil, eğitimdeki unutmanın son siparişlere göre şekillendirdiği karar kuralıdır. Ön eğitimsiz LinUCB High yükte 0,91 puan daha fazla geç kalır (Holm p < 0,001).
+
+![Final vs Utility](results/final/figures/final_vs_utility.png)
+
+![Stress tests](results/final/figures/final_stress.png)
+
+```bash
+for e in final_main stress_stock80 stress_stock60 stress_split80 stress_split160 unseen_mix; do
+  Unity -batchmode -nographics -projectPath . -executeMethod Fulfilment.Editor.ExperimentCli.Run -experiment $e -logFile $e.log
+done
+python tools/analyze_final.py results --out results/final
 ```
 
 ## Deneyleri tekrar üretme

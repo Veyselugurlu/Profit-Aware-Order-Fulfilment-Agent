@@ -1,0 +1,28 @@
+{
+  "name": "stress_split80",
+  "description": "Stress test (RQ2): split penalty 80 TL per extra package (default 40).",
+  "seedSet": "rl_test",
+  "policies": [
+    "LowestCost",
+    "Utility",
+    "Evolved",
+    "LinUCB",
+    "Thompson",
+    "LinUCB-Frozen"
+  ],
+  "scenarios": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "regimes": [
+    "stable",
+    "seasonal",
+    "volatile"
+  ],
+  "stockMultiplier": 1.0,
+  "splitPenalty": 80,
+  "expressShare": -1,
+  "regionDemandMultipliers": [],
+  "writeOrderLogs": false
+}

@@ -107,8 +107,21 @@ namespace Fulfilment.Simulation
         public double leadTimeHoursMin;
         public double leadTimeHoursMax;
 
+        /// <summary>
+        /// Optional per-region factor on the world's demand weights (same order as world regions); empty keeps the
+        /// world's mix. Experiments use it for a demand mix the agent never saw in training.
+        /// </summary>
+        public double[] regionDemandMultipliers = new double[0];
+
         public int EpisodeTicks => episodeDays * SimTime.TicksPerDay;
         public double ExpectedOrders => ordersPerDay * episodeDays;
+
+        public ScenarioConfig Clone()
+        {
+            var copy = (ScenarioConfig)MemberwiseClone();
+            copy.regionDemandMultipliers = (double[])(regionDemandMultipliers ?? new double[0]).Clone();
+            return copy;
+        }
     }
 
     /// <summary>Logistics and cost coefficients (cost.json). Money is in the configured currency.</summary>
