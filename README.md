@@ -26,6 +26,7 @@ Aynı ürün birden fazla depoda bulunabiliyor. Her sipariş geldiğinde ajan, s
 | S5 | 6–8 Kas | Deney altyapısı, ön sonuçlar, Paper Draft I | tamamlandı |
 | S6 | 2 Ara | Zorunlu AI 2: LinUCB ve Thompson Sampling contextual bandit, eğitim ve karar paneli | tamamlandı |
 | S7 | 3 Ara | Final deneyleri: 30 test seed'inde karşılaştırma ve ablation, stres testleri, görülmemiş talep karışımı; unutma faktörü | tamamlandı |
+| S8 | 3 Ara | Teslim hazırlığı: arayüz düzeltmeleri, FPS ölçümü, README (Game AI Connection), v1.0 Windows sürümü | tamamlandı |
 
 Her sprint ayrı bir `feature/sNN-...` dalında geliştirilir ve bitince `main` dalına `--no-ff` ile birleştirilir. Final yönü föye göre belirlendi; ders konularına göre yapılan ilk vize sonrası çalışma (Perceptron/YSA) geri alındı (commit `b45a6d7`).
 
