@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using Fulfilment.AI;
 using Fulfilment.Experiments;
 using Fulfilment.Simulation;
@@ -41,6 +42,7 @@ namespace Fulfilment.Presentation
         private readonly SimulationRunner runner;
         private readonly VisualElement overlay;
         private readonly Label title;
+        private int generation;
         private readonly VisualElement grid;
         private readonly VisualElement buttons;
 
@@ -75,21 +77,55 @@ namespace Fulfilment.Presentation
             Hide();
         }
 
-        public void Hide() => overlay.style.display = DisplayStyle.None;
+        public void Hide()
+        {
+            generation++; // a summary still being computed for an earlier episode is dropped
+            overlay.style.display = DisplayStyle.None;
+        }
 
+        /// <summary>
+        /// Opens the summary at once and runs the other policies on the same setup on worker threads, so the frame
+        /// loop does not freeze at the end of an episode; the table fills in when they are done.
+        /// </summary>
         public void Show(SimulationEngine finished)
         {
             ConfigSet cfg = runner.Configs;
-            var columns = new List<(string policy, KpiTracker kpis)>();
-            foreach (string policy in cfg.AvailablePolicies)
-            {
-                KpiTracker k = policy == runner.Policy
-                    ? finished.Kpis
-                    : EpisodeRunner.Run(runner.CurrentSetup(), cfg.CreatePolicy(policy)).Kpis;
-                columns.Add((policy, k));
-            }
+            int run = ++generation;
+            string current = runner.Policy;
+            // Setups and policies are created here on the main thread, one each per worker.
+            var jobs = cfg.AvailablePolicies
+                .Select(p => (policy: p, task: p == current
+                    ? Task.FromResult(finished.Kpis)
+                    : RunHeadless(runner.CurrentSetup(), cfg.CreatePolicy(p))))
+                .ToList();
 
             title.text = $"Episode özeti · Senaryo {cfg.Scenario(runner.Scenario).displayName} · Rejim {cfg.Regime(runner.Regime).displayName} · Seed {runner.Seed}";
+            grid.Clear();
+            grid.Add(Cell("Diğer politikalar aynı siparişlerle ekransız koşturuluyor…", "summary-note"));
+            buttons.Clear();
+            var close = new Button(Hide) { text = "Kapat" };
+            close.AddToClassList("tool-button");
+            buttons.Add(close);
+            overlay.style.display = DisplayStyle.Flex;
+
+            overlay.schedule.Execute(() =>
+            {
+                if (run != generation || jobs.Any(j => !j.task.IsCompleted)) return;
+                if (jobs.Any(j => j.task.IsFaulted))
+                {
+                    grid.Clear();
+                    grid.Add(Cell("Özet hesaplanamadı: " + jobs.First(j => j.task.IsFaulted).task.Exception?.GetBaseException().Message, "summary-note"));
+                    return;
+                }
+                Render(cfg, jobs.Select(j => (j.policy, j.task.Result)).ToList());
+            }).Every(100).Until(() => run != generation || jobs.All(j => j.task.IsCompleted));
+        }
+
+        private static Task<KpiTracker> RunHeadless(EpisodeSetup setup, IFulfilmentPolicy policy) =>
+            Task.Run(() => EpisodeRunner.Run(setup, policy).Kpis);
+
+        private void Render(ConfigSet cfg, List<(string policy, KpiTracker kpis)> columns)
+        {
             grid.Clear();
             grid.Add(HeaderRow(columns.Select(c => c.policy).ToList()));
             foreach (Row row in Rows)
