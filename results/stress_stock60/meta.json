@@ -1,10 +1,10 @@
 {
   "experiment": "stress_stock60",
   "description": "Stress test (RQ2): stock levels at 60% of the scenario's.",
-  "created_utc": "2026-12-02T18:22:19Z",
-  "git_commit": "580938855f5ccab7bedd96d513ebd47c8a701bab",
+  "created_utc": "2026-12-03T07:01:17Z",
+  "git_commit": "c2c6b4b6b33d8b5d46036a8b8435a0836dbd3697",
   "git_dirty": false,
-  "config_sha256": "7f3050ac12e1affd0c2082a1883491de39f9d8e44fe8d88916d346bf6fd5ec3e",
+  "config_sha256": "a9d7db00d8da925a594f4351f9bcaf49561c9158ff60fd890b8c37413c20980c",
   "unity_version": "6000.3.25f1",
   "seed_set": "rl_test",
   "seeds": [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1021, 1022, 1023, 1024, 1025, 1026, 1027, 1028, 1029, 1030],
@@ -16,5 +16,5 @@
   "express_share_override": -1,
   "region_demand_multipliers": [],
   "episodes": 1620,
-  "wall_seconds": 232.819
+  "wall_seconds": 231.289
 }
