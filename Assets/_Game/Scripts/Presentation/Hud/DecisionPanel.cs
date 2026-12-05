@@ -27,6 +27,7 @@ namespace Fulfilment.Presentation
         };
 
         private readonly VisualElement root;
+        private readonly ScrollView scroll;
         private readonly Label title;
         private readonly Label subtitle;
         private readonly Label policyLine;
@@ -45,6 +46,10 @@ namespace Fulfilment.Presentation
             root = new VisualElement();
             root.AddToClassList("panel");
             root.AddToClassList("info-panel");
+            // Long explanations (the bandits' notes) scroll instead of squeezing the candidate cards.
+            scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.AddToClassList("info-scroll");
+            root.Add(scroll);
 
             title = Add(new Label(), "info-title");
             subtitle = Add(new Label(), "info-sub");
@@ -60,7 +65,7 @@ namespace Fulfilment.Presentation
         private T Add<T>(T element, string cls) where T : VisualElement
         {
             element.AddToClassList(cls);
-            root.Add(element);
+            scroll.Add(element);
             return element;
         }
 
